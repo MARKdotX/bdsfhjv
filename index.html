@@ -1,236 +1,295 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Crow Detection</title>
-  <style>
-    :root {
-      --bg: #0b1017;
-      --card: #131c27;
-      --border: #243244;
-      --text: #eef3f8;
-      --muted: #93a4b8;
-      --alert: #ef4444;
-      --alert-bg: rgba(239, 68, 68, 0.14);
-      --safe: #10b981;
-      --safe-bg: rgba(16, 185, 129, 0.14);
-      --accent: #38bdf8;
-    }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    * {
-      box-sizing: border-box;
-    }
+<title>Crow Detection System</title>
 
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      padding: 20px;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
-      background: radial-gradient(circle at top, #162232 0%, var(--bg) 65%);
-      color: var(--text);
-    }
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/speech-commands@0.4.0/dist/speech-commands.min.js"></script>
 
-    .card {
-      width: 100%;
-      max-width: 420px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 24px;
-      padding: 26px 22px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
-      text-align: center;
-    }
+<style>
+* {
+    box-sizing: border-box;
+}
 
-    .top-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 20px;
-    }
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: linear-gradient(135deg, #101827, #164e63);
+    color: white;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+}
 
-    .title {
-      font-size: 16px;
-      font-weight: 700;
-      letter-spacing: 0.02em;
-    }
+.container {
+    width: 100%;
+    max-width: 430px;
+    background: rgba(255,255,255,0.10);
+    padding: 30px 22px;
+    border-radius: 22px;
+    text-align: center;
+    box-shadow: 0 10px 35px rgba(0,0,0,0.3);
+}
 
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 6px 12px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
-      background: rgba(148, 163, 184, 0.14);
-      color: var(--muted);
-      border: 1px solid rgba(148, 163, 184, 0.25);
-    }
+h1 {
+    margin-top: 5px;
+    font-size: 27px;
+}
 
-    .pill.live {
-      color: #7dd3fc;
-      background: rgba(56, 189, 248, 0.14);
-      border-color: rgba(56, 189, 248, 0.35);
-    }
+.subtitle {
+    color: #cbd5e1;
+    font-size: 14px;
+}
 
-    .dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: currentColor;
-    }
+.status {
+    margin: 25px 0;
+    padding: 22px 10px;
+    border-radius: 15px;
+    background: #334155;
+    font-size: 21px;
+    font-weight: bold;
+}
 
-    .pill.live .dot {
-      animation: pulse 1.3s infinite;
-    }
+.status.crow {
+    background: #991b1b;
+}
 
-    @keyframes pulse {
-      0%, 100% { transform: scale(1); opacity: 1; }
-      50% { transform: scale(1.45); opacity: 0.55; }
-    }
+.status.safe {
+    background: #166534;
+}
 
-    .banner {
-      border-radius: 20px;
-      padding: 24px 18px;
-      border: 1px solid var(--border);
-      background: var(--safe-bg);
-      transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
-    }
+button {
+    width: 100%;
+    padding: 15px;
+    margin: 8px 0;
+    border: none;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+}
 
-    .banner.detected {
-      background: var(--alert-bg);
-      border-color: rgba(239, 68, 68, 0.55);
-      transform: scale(1.01);
-    }
+.start {
+    background: #22c55e;
+    color: #052e16;
+}
 
-    .state-label {
-      font-size: 24px;
-      font-weight: 800;
-      letter-spacing: 0.04em;
-      color: var(--safe);
-    }
+.stop {
+    background: #ef4444;
+    color: white;
+}
 
-    .banner.detected .state-label {
-      color: #fca5a5;
-    }
+.info {
+    margin-top: 20px;
+    font-size: 13px;
+    color: #cbd5e1;
+}
 
-    .code-row {
-      margin-top: 10px;
-      display: flex;
-      align-items: baseline;
-      justify-content: center;
-      gap: 10px;
-    }
-
-    .code-caption {
-      font-size: 13px;
-      color: var(--muted);
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-    }
-
-    #output {
-      font-size: 64px;
-      line-height: 1;
-      font-weight: 900;
-      color: var(--text);
-    }
-
-    .meter-wrap {
-      margin-top: 20px;
-      text-align: left;
-    }
-
-    .meter-head {
-      display: flex;
-      justify-content: space-between;
-      font-size: 13px;
-      color: var(--muted);
-      margin-bottom: 8px;
-    }
-
-    .meter-track {
-      height: 12px;
-      width: 100%;
-      border-radius: 999px;
-      background: #0a1018;
-      overflow: hidden;
-      border: 1px solid var(--border);
-    }
-
-    .meter-fill {
-      height: 100%;
-      width: 0%;
-      border-radius: 999px;
-      background: linear-gradient(90deg, var(--accent), var(--alert));
-      transition: width 0.15s ease-out;
-    }
-
-    button {
-      width: 100%;
-      margin-top: 22px;
-      padding: 14px 20px;
-      border: none;
-      border-radius: 14px;
-      font-size: 16px;
-      font-weight: 700;
-      color: #061018;
-      background: var(--accent);
-      cursor: pointer;
-    }
-
-    button:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-
-    .meta {
-      margin-top: 14px;
-      font-size: 12px;
-      color: var(--muted);
-      line-height: 1.5;
-      word-break: break-word;
-    }
-  </style>
+#confidence {
+    font-size: 14px;
+    margin-top: 15px;
+}
+</style>
 </head>
+
 <body>
-  <main class="card">
-    <div class="top-bar">
-      <div class="title">Crow Audio Monitor</div>
-      <div id="livePill" class="pill">
-        <span class="dot"></span>
-        <span id="liveText">IDLE</span>
-      </div>
+
+<div class="container">
+
+    <h1>🐦 Crow Detection</h1>
+
+    <p class="subtitle">
+        AI-powered audio detection system
+    </p>
+
+    <div id="status" class="status">
+        MODEL NOT STARTED
     </div>
 
-    <section id="banner" class="banner">
-      <div id="detectionText" class="state-label">NO BIRD DETECTED</div>
-      <div class="code-row">
-        <span class="code-caption">Signal</span>
-        <div id="output">0</div>
-      </div>
-    </section>
+    <button class="start" onclick="startDetection()">
+        START DETECTION
+    </button>
 
-    <div class="meter-wrap">
-      <div class="meter-head">
-        <span>Crow confidence</span>
-        <span id="confidenceLabel">0%</span>
-      </div>
-      <div class="meter-track">
-        <div id="confidenceBar" class="meter-fill"></div>
-      </div>
+    <button class="stop" onclick="stopDetection()">
+        STOP DETECTION
+    </button>
+
+    <div id="confidence">
+        Confidence: 0%
     </div>
 
-    <button id="startBtn" onclick="init()">Start Listening</button>
-    <div id="status" class="meta">Place index.html beside model.json, metadata.json, and .bin files.</div>
-  </main>
+    <p class="info" id="message">
+        Press Start Detection to begin.
+    </p>
 
-  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/speech-commands@0.4.0/dist/speech-commands.min.js"></script>
+</div>
 
-  <script>
-    const THRESHOLD = 0.75;
+<script>
+
+// YOUR TEACHABLE MACHINE MODEL
+const MODEL_URL =
+"https://teachablemachine.withgoogle.com/models/kwA683cvr/";
+
+// SETTINGS
+const CROW_THRESHOLD = 0.80;
+
+let recognizer;
+let running = false;
+let lastSignal = null;
+let crowIndex = -1;
+
+// UPDATE STATUS
+function updateStatus(message, type) {
+
+    const status = document.getElementById("status");
+
+    status.innerText = message;
+    status.className = "status " + (type || "");
+
+}
+
+// SEND SIGNAL TO MIT APP INVENTOR
+function sendToAppInventor(signal) {
+
+    if (signal === lastSignal) return;
+
+    lastSignal = signal;
+
+    if (
+        window.AppInventor &&
+        typeof window.AppInventor.setWebViewString === "function"
+    ) {
+        window.AppInventor.setWebViewString(signal);
+    }
+
+    console.log("Bluetooth signal:", signal);
+}
+
+// LOAD MODEL
+async function loadModel() {
+
+    if (recognizer) return;
+
+    document.getElementById("message").innerText =
+        "Loading AI model...";
+
+    recognizer = speechCommands.create(
+        "BROWSER_FFT",
+        undefined,
+        MODEL_URL + "model.json",
+        MODEL_URL + "metadata.json"
+    );
+
+    await recognizer.ensureModelLoaded();
+
+    const labels = recognizer.wordLabels();
+
+    console.log("Model classes:", labels);
+
+    crowIndex = labels.findIndex(
+        label => label.toLowerCase().includes("crow")
+    );
+
+    if (crowIndex === -1) {
+        throw new Error(
+            "Crow class not found. Check your Teachable Machine class name."
+        );
+    }
+
+    document.getElementById("message").innerText =
+        "Model loaded successfully!";
+
+}
+
+// START DETECTION
+async function startDetection() {
+
+    try {
+
+        if (running) return;
+
+        await loadModel();
+
+        running = true;
+        lastSignal = null;
+
+        updateStatus("LISTENING...", "");
+        sendToAppInventor("0");
+
+        document.getElementById("message").innerText =
+            "Listening for crow sounds...";
+
+        recognizer.listen(result => {
+
+            if (!running) return;
+
+            const score = result.scores[crowIndex];
+
+            document.getElementById("confidence").innerText =
+                "Crow confidence: " +
+                (score * 100).toFixed(1) + "%";
+
+            if (score >= CROW_THRESHOLD) {
+
+                updateStatus("🐦 CROW DETECTED!", "crow");
+
+                sendToAppInventor("1");
+
+            } else {
+
+                updateStatus("NO CROW DETECTED", "safe");
+
+                sendToAppInventor("0");
+
+            }
+
+        }, {
+            includeSpectrogram: false,
+            probabilityThreshold: 0,
+            invokeCallbackOnNoiseAndUnknown: true,
+            overlapFactor: 0.5
+        });
+
+    } catch (error) {
+
+        running = false;
+
+        updateStatus("ERROR", "crow");
+
+        document.getElementById("message").innerText =
+            error.message;
+
+        console.error(error);
+
+    }
+
+}
+
+// STOP DETECTION
+function stopDetection() {
+
+    running = false;
+
+    if (recognizer) {
+        recognizer.stopListening();
+    }
+
+    updateStatus("DETECTION STOPPED", "");
+
+    document.getElementById("message").innerText =
+        "Press Start Detection to listen again.";
+
+    sendToAppInventor("0");
+
+}
+
+</script>
+
+</body>
+</html>
